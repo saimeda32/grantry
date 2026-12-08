@@ -15,6 +15,22 @@ plain file, and no secret is ever written to a log.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
+## Try it
+
+No AWS account and no install required. This runs the real broker, policy, and
+MCP grant path against a mock Identity Center on your machine: a login, the
+roles you can use, a human `grantry run`, and an agent asking for credentials
+over MCP. The human run is allowed. The agent is allowed for a dev role and
+denied for prod by a sample `*prod*` rule. The audit log shows each decision.
+It uses a temporary directory. It does not touch your `~/.aws` config, your OS
+keychain, or your real audit log, and it does not use the network.
+
+```bash
+uvx grantry demo
+```
+
+From a source checkout, `uv run grantry demo` does the same thing.
+
 ![grantry in action](docs/demo.gif)
 
 ---
@@ -41,11 +57,11 @@ uv tool install grantry
 pipx install grantry
 ```
 
-Now `grantry --help` works from anywhere. To try it once without installing
-(this runs in a throwaway environment and does not add `grantry` to your PATH):
+Now `grantry --help` and `grantry demo` work from anywhere. To run the demo
+once without installing (a throwaway environment, nothing added to your PATH):
 
 ```bash
-uvx grantry --help
+uvx grantry demo
 ```
 
 Or from source:
@@ -67,6 +83,9 @@ Linux. (A Homebrew formula would compile several dependencies from source on
 every install and is not worth the friction for a single-maintainer tap.)
 
 ## Quick start
+
+If you do not have IAM Identity Center yet, run `grantry demo` above instead of
+these steps. It needs no AWS account.
 
 ```bash
 # 1. Point grantry at your Identity Center, just once. It remembers.
@@ -159,6 +178,7 @@ already remembered always wins.
 
 | Command | What it does |
 |---|---|
+| `grantry demo` | Walk through login, a human run, and an agent MCP request against a mock Identity Center. No AWS account. |
 | `grantry login` | Log in to Identity Center once, for all accounts and roles. |
 | `grantry ls` | List the account and role identities you can use. |
 | `grantry run <id> -- <cmd>` | Run a command as a chosen identity. |

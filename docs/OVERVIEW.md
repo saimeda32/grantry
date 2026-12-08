@@ -124,6 +124,13 @@ any time with `grantry audit`.
 
 ### For you (the human)
 
+- **`grantry demo`**
+  Walks through login, a human `grantry run`, and an agent request over MCP
+  against a mock Identity Center. The human run is allowed. The agent is
+  allowed for a dev role and denied for prod. No AWS account, no network, and
+  nothing is written to your keychain, `~/.aws`, or audit log. Try it with
+  `uvx grantry demo`.
+
 - **`grantry login`**
   Logs you into AWS Identity Center. It prints a link and a code; you approve in
   your browser once, and grantry remembers the session (in the keychain). You
