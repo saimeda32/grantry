@@ -4,6 +4,16 @@ All notable changes to grantry are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and grantry uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `grantry demo` walks through login, `grantry ls`, a human `grantry run`, and
+  an agent `get_credentials` call over MCP, all against a mock Identity Center.
+  No AWS account and no network. The human run is allowed. The agent is allowed
+  for a dev role and denied for prod by a sample `*prod*` rule, then the audit
+  log is printed. The run uses a temporary directory and does not touch
+  `~/.aws`, the OS keychain, or the real audit log.
+
 ## [0.16.3] - 2026-10-12
 
 ### Fixed

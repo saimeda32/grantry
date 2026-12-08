@@ -15,7 +15,7 @@ def test_completion_script_is_nonempty_and_names_grantry(shell):
 
 def test_completion_script_lists_core_subcommands():
     out = completion_script("bash")
-    for cmd in ("login", "run", "switch", "console", "install", "completion"):
+    for cmd in ("demo", "login", "run", "switch", "console", "install", "completion"):
         assert cmd in out
 
 

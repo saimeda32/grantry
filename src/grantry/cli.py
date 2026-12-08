@@ -244,7 +244,50 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
 
+def _leading_command(argv: list[str]) -> str | None:
+    """The subcommand name, skipping global flags that may precede it.
+
+    Returns None for top-level help or version, and for a flag this helper
+    does not recognize, so argparse can report those itself.
+    """
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("-h", "--help", "-V", "--version"):
+            return None
+        if arg in ("-v", "--verbose") or (arg.startswith("-v") and set(arg[1:]) <= {"v"}):
+            i += 1
+            continue
+        if arg.startswith("--start-url=") or arg.startswith("--region="):
+            i += 1
+            continue
+        if arg in ("--start-url", "--region"):
+            i += 2
+            continue
+        if arg.startswith("-"):
+            return None
+        return arg
+    return None
+
+
+def _args_after(argv: list[str], command: str) -> list[str]:
+    try:
+        return argv[argv.index(command) + 1 :]
+    except ValueError:
+        return []
+
+
 def _run(argv: list[str] | None = None) -> int:
+    # `grantry demo` is handled before anything that resolves GRANTRY_HOME.
+    # load_config() creates the state directory on first touch, and
+    # build_broker() uses the OS keychain and the AWS CLI token cache. The
+    # demo must not do either, even for `grantry demo --help`.
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if _leading_command(raw) == "demo":
+        from grantry.demo import run_demo
+
+        return run_demo(_args_after(raw, "demo"))
+
     from grantry import __version__
     from grantry.appconfig import load_config
 
@@ -267,6 +310,10 @@ def _run(argv: list[str] | None = None) -> int:
     inst.add_argument("--start-url", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     inst.add_argument("--region", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="command", required=True, metavar="<command>")
+    sub.add_parser(
+        "demo",
+        help="try grantry against a mock Identity Center (no AWS account, no network)",
+    )
     p_login = sub.add_parser("login", parents=[inst], help="log in to Identity Center")
     p_login.add_argument(
         "--force-refresh", action="store_true", help="ignore any cached session and log in again"
@@ -415,6 +462,15 @@ def _run(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     configure_logging(args.verbose)
+
+    if args.command == "demo":
+        # Reached only when the early check above did not recognize the
+        # invocation. load_config() may already have created an empty state
+        # directory. run_demo() still keeps the session in memory and does
+        # not build a real broker, so the keychain and ~/.aws stay untouched.
+        from grantry.demo import run_demo
+
+        return run_demo()
 
     if args.command == "version":
         from grantry import __version__
