@@ -196,27 +196,52 @@ def test_demo_does_not_touch_user_state_keychain_or_network(tmp_path, monkeypatc
     config = aws / "config"
     config.write_text("# sentinel\n")
 
-    def boom(*_args, **_kwargs):
-        raise AssertionError("demo touched a resource it must not touch")
+    def forbid(what):
+        def boom(*_args, **_kwargs):
+            raise AssertionError(f"demo called {what}")
+
+        return boom
 
     import keyring
 
-    monkeypatch.setattr(keyring, "set_password", boom)
-    monkeypatch.setattr(keyring, "get_password", boom)
-    monkeypatch.setattr(keyring, "delete_password", boom)
-    monkeypatch.setattr(memory_keyring, "set_password", boom)
-    monkeypatch.setattr(memory_keyring, "get_password", boom)
-    monkeypatch.setattr(memory_keyring, "delete_password", boom)
-    monkeypatch.setattr(socket.socket, "connect", boom)
-    monkeypatch.setattr(socket, "create_connection", boom)
-    monkeypatch.setattr(urllib.request, "urlopen", boom)
-    monkeypatch.setattr(webbrowser, "open", boom)
+    monkeypatch.setattr(keyring, "set_password", forbid("keyring.set_password"))
+    monkeypatch.setattr(keyring, "get_password", forbid("keyring.get_password"))
+    monkeypatch.setattr(keyring, "delete_password", forbid("keyring.delete_password"))
+    monkeypatch.setattr(memory_keyring, "set_password", forbid("keyring.set_password"))
+    monkeypatch.setattr(memory_keyring, "get_password", forbid("keyring.get_password"))
+    monkeypatch.setattr(memory_keyring, "delete_password", forbid("keyring.delete_password"))
+    # Windows ProactorEventLoop builds its self-pipe with socket.socketpair(),
+    # which connects to 127.0.0.1. That is the event loop, not a network call.
+    # Every other destination, including on Windows, is still a failure.
+    loopback = {"127.0.0.1", "::1", "localhost"}
+    real_connect = socket.socket.connect
+    real_create_connection = socket.create_connection
+
+    def host_of(address):
+        if isinstance(address, tuple) and address:
+            return address[0]
+        return None
+
+    def guarded_connect(self, address, *args, **kwargs):
+        if os.name == "nt" and host_of(address) in loopback:
+            return real_connect(self, address, *args, **kwargs)
+        raise AssertionError(f"demo connected to {address!r}")
+
+    def guarded_create_connection(address, *args, **kwargs):
+        if os.name == "nt" and host_of(address) in loopback:
+            return real_create_connection(address, *args, **kwargs)
+        raise AssertionError(f"demo create_connection to {address!r}")
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket, "create_connection", guarded_create_connection)
+    monkeypatch.setattr(urllib.request, "urlopen", forbid("urllib.request.urlopen"))
+    monkeypatch.setattr(webbrowser, "open", forbid("webbrowser.open"))
 
     import grantry.awscli_cache as awscli_cache
     import grantry.cli as climod
 
-    monkeypatch.setattr(awscli_cache, "write_sso_cache", boom)
-    monkeypatch.setattr(climod, "build_broker", boom)
+    monkeypatch.setattr(awscli_cache, "write_sso_cache", forbid("write_sso_cache"))
+    monkeypatch.setattr(climod, "build_broker", forbid("build_broker"))
 
     assert main(["demo"]) == 0
     assert audit.read_text() == "SENTINEL\n"
